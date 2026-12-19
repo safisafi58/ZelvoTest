@@ -1,0 +1,45 @@
+name: Zelvo Flutter Android Build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        name: Checkout
+      - uses: actions/setup-java@v4
+        name: Set up Java
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        name: Set up Flutter
+        with:
+          channel: stable
+          flutter-version: "3.41.2"
+          cache: true
+      - name: Generate Android platform files
+        run: flutter create --platforms=android --org com.zelvo --project-name zelvo_video_editor .
+      - name: Set Android minimum SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          p.write_text(s.replace("minSdk = flutter.minSdkVersion", "minSdk = 24"))
+          PY
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Analyze Dart code
+        run: flutter analyze
+      - name: Build release APK
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        name: Upload APK artifact
+        with:
+          name: Zelvo-Video-Editor-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
